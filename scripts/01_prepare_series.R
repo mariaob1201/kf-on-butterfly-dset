@@ -1,34 +1,16 @@
-# Build a zero-filled visit-level count series for one species at one site.
-#
-# complete-share.csv only lists rows where a species was actually recorded, so a
-# "survey calendar" (every date a transect walk happened, regardless of species)
-# has to be reconstructed from the union of all species records at the site,
-# then the target species' counts are left-joined onto it. Any date on the
-# calendar the species isn't recorded is a true zero, not a missing value.
+# Single-example entry point: builds a zero-filled visit-level count series
+# for one species at one site. See scripts/lib_kf_pipeline.R for the shared
+# logic, or scripts/03_run_all_combos.R to run several species/sites at once.
 
-library(dplyr)
 library(readr)
+source("scripts/lib_kf_pipeline.R")
 
 data_path <- "data/butterfly-data-paper-slim/butterfly-data-paper-slim/4_res/complete-share.csv"
 site_code <- "RBZY"                     # Illinois Butterfly Monitoring Network transect
 target_species <- "Danaus plexippus"    # Monarch butterfly
 
 d <- read_csv(data_path, show_col_types = FALSE)
-
-site_data <- d %>% filter(site == site_code)
-
-survey_calendar <- site_data %>%
-  distinct(year, date, doy, event.id) %>%
-  arrange(year, doy)
-
-species_counts <- site_data %>%
-  filter(`Reported species name` == target_species) %>%
-  select(event.id, count)
-
-visits <- survey_calendar %>%
-  left_join(species_counts, by = "event.id") %>%
-  mutate(count = ifelse(is.na(count), 0, count)) %>%
-  arrange(year, doy)
+visits <- species_visits(d, site_code, target_species)
 
 n_years <- length(unique(visits$year))
 cat(sprintf(

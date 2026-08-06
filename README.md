@@ -65,3 +65,54 @@ Skipper at OH/GU:OH-37 - so the filter (correctly) smooths them to a flat
 line: the swings are sampling noise, not a real trend. Monarch has clearly
 positive `dW` at all three sites, and the recovered trend differs by region:
 rising at both Illinois sites, declining at the Ohio site.
+
+## Adding climate covariates
+
+`scripts/04_fetch_climate.R` and `scripts/05_dlm_climate.R` extend the
+Monarch trend model with spring weather, to see whether the Illinois-rising /
+Ohio-declining pattern above is explained by regional climate rather than
+being an unexplained trend:
+
+    log(1 + flight_index_t) = level_t + beta_temp * temp_anom_t + beta_precip * precip_anom_t + noise
+    level_t = level_{t-1} + noise
+
+- `04_fetch_climate.R` pulls daily temperature/precipitation from the
+  [Open-Meteo historical archive API](https://open-meteo.com/en/docs/historical-weather-api)
+  (ERA5 reanalysis, free, no API key) for each site's coordinates, and
+  aggregates to a spring (Mar-May) mean temperature and total precipitation
+  per year, standardized to a site-specific anomaly (z-score). Raw daily data
+  is cached in `data/climate/` (gitignored); the yearly covariates land in
+  `output/spring_climate_covariates.csv`. There's no free, no-auth source for
+  a proper drought index (PDSI/SPEI need a specialized reference dataset), so
+  the standardized precipitation anomaly is used as a lightweight proxy.
+- `05_dlm_climate.R` fits the model above per site, using `dlm`'s `+` operator
+  to combine a local-level component with a regression component
+  (`dlmModReg`). `beta_temp`/`beta_precip` are fit as **static** coefficients
+  (not time-varying) - letting them drift was tried first and turned out not
+  to be identifiable with only 18-21 yearly points per site (MLE landed on
+  wildly different, unstable process-noise values for two sites that share
+  identical climate covariates). A static coefficient is the version of this
+  model that's actually estimable at this sample size.
+
+Because `dlmForecast` only supports time-invariant models (ours has
+covariate-driven observations), the one-step-ahead forecast is computed by
+hand from the last filtered state - straightforward here since both state
+components (level, fixed coefficients) evolve with `G = I`. The script
+forecasts next year's index under three spring-weather scenarios (typical,
+warm & dry, cool & wet), landing in `output/climate_scenario_forecasts.csv`.
+
+**Result**: precipitation is the consistent signal. Both Illinois sites show
+a positive `beta_precip` (wetter spring -> higher index) despite being fit
+independently, and once spring climate is in the model the Illinois sites'
+residual trend variance (`dW_level`) drops to ~0 - their year-to-year swings
+are explained by spring precipitation, not an unexplained trend. Ohio's
+`beta_precip` is much weaker and `dW_level` stays positive: its decline
+persists even after controlling for local spring weather, suggesting
+something other than spring conditions at that site (e.g. habitat, migration
+route, wintering grounds) is driving it. Sample-size caveat: 18-21 points per
+site is small for this kind of coefficient estimate - treat the direction as
+more trustworthy than the exact magnitude. Also note CERX and RBZY share
+identical anonymized coordinates (`lat-lon precision` = "Nearest 1", both
+(42, -88)), so they get identical climate covariates - the model still fits
+each site's response to that shared covariate independently, which is why
+their `beta` estimates aren't forced to match.

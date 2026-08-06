@@ -56,7 +56,8 @@ fit_climate_dlm <- function(annual, climate_site) {
   fit <- dlmMLE(y, parm = c(-1, -1), build = build_mod,
                 control = list(maxit = 500))
   mod <- build_mod(fit$par)
-  smooth <- dlmSmooth(dlmFilter(y, mod))
+  filt <- dlmFilter(y, mod)
+  smooth <- dlmSmooth(filt)
 
   state <- dropFirst(smooth$s)  # columns: level, beta_temp, beta_precip
   df$level <- state[, 1]
@@ -65,13 +66,50 @@ fit_climate_dlm <- function(annual, climate_site) {
   df$fitted <- df$level + df$beta_temp * df$temp_anom + df$beta_precip * df$precip_anom
 
   list(
-    df = df, mod = mod, fit = fit,
+    df = df, mod = mod, filt = filt, fit = fit,
     dV = exp(fit$par[1]), dW_level = exp(fit$par[2])
   )
 }
 
+#' One-step-ahead forecast of log(1+index) under a given spring
+#' temp/precip-anomaly scenario. `dlmForecast` doesn't support this model
+#' (it requires a time-invariant FF/GG/V/W, and ours has covariate-driven
+#' FF), but the recursion is simple to write by hand here because both state
+#' blocks (level, fixed regression coefficients) evolve with G = I: the
+#' one-step-ahead state mean is just the last filtered mean, and its
+#' variance grows by exactly W.
+forecast_scenario <- function(res, temp_anom, precip_anom) {
+  filt <- res$filt
+  TT <- nrow(filt$m) - 1
+  mT <- filt$m[TT + 1, ]
+  CT <- dlmSvd2var(filt$U.C[[TT + 1]], filt$D.C[TT + 1, ])
+
+  Fh <- c(1, temp_anom, precip_anom)
+  Rh <- CT + res$mod$W
+  fmean <- as.numeric(Fh %*% mT)
+  fvar <- as.numeric(Fh %*% Rh %*% Fh) + as.numeric(res$mod$V)
+  se <- sqrt(fvar)
+
+  tibble(
+    log_index_forecast = fmean,
+    lower = as.numeric(fmean - 1.96 * se),
+    upper = as.numeric(fmean + 1.96 * se),
+    index_forecast = expm1(fmean)
+  )
+}
+
+## +-1 SD spring temp/precip anomaly scenarios, illustrating a forecast
+## conditional on next year's weather rather than a plain trend extrapolation.
+scenarios <- tribble(
+  ~scenario,   ~temp_anom, ~precip_anom,
+  "typical",    0,          0,
+  "warm & dry", 1,         -1,
+  "cool & wet", -1,         1
+)
+
 results <- list()
 coef_summary <- list()
+forecasts <- list()
 
 for (label in names(annual_files)) {
   spec <- annual_files[[label]]
@@ -94,10 +132,29 @@ for (label in names(annual_files)) {
     "%-25s beta_temp=%+.3f  beta_precip=%+.3f  (dV=%.3f dW_level=%.4f)\n",
     label, last$beta_temp, last$beta_precip, res$dV, res$dW_level
   ))
+
+  fc <- bind_rows(lapply(seq_len(nrow(scenarios)), function(i) {
+    bind_cols(
+      scenario = scenarios$scenario[i],
+      forecast_scenario(res, scenarios$temp_anom[i], scenarios$precip_anom[i])
+    )
+  })) %>% mutate(combo = label, forecast_year = max(annual$year) + 1, .before = 1)
+  forecasts[[label]] <- fc
+
+  cat("  next-year (", fc$forecast_year[1], ") forecast index by scenario:\n", sep = "")
+  for (i in seq_len(nrow(fc))) {
+    cat(sprintf(
+      "    %-10s index~%.1f  (95%% CI %.1f - %.1f)\n",
+      fc$scenario[i], fc$index_forecast[i], expm1(fc$lower[i]), expm1(fc$upper[i])
+    ))
+  }
 }
 
 coef_summary <- bind_rows(coef_summary)
 write_csv(coef_summary, "output/climate_coefficients.csv")
+
+forecasts <- bind_rows(forecasts)
+write_csv(forecasts, "output/climate_scenario_forecasts.csv")
 
 all_df <- bind_rows(results)
 write_csv(all_df, "output/climate_dlm_fitted.csv")

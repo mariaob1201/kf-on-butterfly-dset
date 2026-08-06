@@ -2,7 +2,8 @@
 # pipeline (scripts/lib_kf_pipeline.R) across several species/site combos
 # and produces both per-combo output and a combined comparison plot.
 #
-# Combos were picked from scripts/explore_combos.R for a mix of:
+# Combos were picked (by inspecting visit density per site/species in
+# complete-share.csv) for a mix of:
 #  - the same species (Monarch) across three sites/programs/states, to see
 #    whether the trend is site-specific or regional
 #  - different species at the same site, to see whether the trend is

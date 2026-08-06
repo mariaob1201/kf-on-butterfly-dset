@@ -116,3 +116,39 @@ identical anonymized coordinates (`lat-lon precision` = "Nearest 1", both
 (42, -88)), so they get identical climate covariates - the model still fits
 each site's response to that shared covariate independently, which is why
 their `beta` estimates aren't forced to match.
+
+## Backtesting the forecasts
+
+The climate result above is an **in-sample** fit - the model has seen every
+year's actual index when it estimates `beta_temp`/`beta_precip`, which is
+exactly the setup where a small-sample model can look like it's explaining
+real structure while it's actually just fitting noise. `scripts/06_backtest.R`
+checks this with an expanding-window, one-step-ahead backtest: for each test
+year, every method is refit using only *prior* years' data, forecasts that
+one year, and is scored against what was actually observed - a genuine
+out-of-sample test (spring temperature/precipitation counts as "known" input
+for that year's forecast since the season's later transect visits happen
+after spring weather is over, not before).
+
+Four methods per site (first 10 years used as the initial training window,
+so ~8-11 held-out folds per site):
+
+| method | what it forecasts |
+|---|---|
+| `naive` | last observed log-index (random walk, no model) |
+| `climatology` | mean of all prior years' log-index |
+| `kf_level` | the plain local-level Kalman filter (no climate) |
+| `kf_climate` | level + realized spring temp/precip anomaly (the climate model) |
+
+**Result** (`output/backtest_rmse.png`, `output/backtest_summary.csv`):
+`kf_climate` does **not** clearly beat the simple baselines out-of-sample -
+pooled across all 3 sites, `naive` (RMSE 1.29) and `climatology` (1.26) are
+about as good as or better than `kf_level` (1.32) and `kf_climate` (1.35).
+`kf_climate` only wins at RBZY; at CERX and OH-37 it's the worst of the four.
+This is the honest correction to the in-sample story above: the climate
+covariates make a plausible, direction-consistent narrative, but 18-21 yearly
+points per site isn't enough data for them to earn their keep as an actual
+forecasting improvement. The 95% interval coverage for `kf_climate` (0.97
+pooled) is still reasonably well-calibrated, though - the model isn't
+overconfident, it's just not more *accurate* than guessing "about the same as
+last year" or "about the historical average."

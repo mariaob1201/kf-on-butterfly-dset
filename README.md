@@ -230,3 +230,6 @@ Overall TimesFM is clearly worse than `kf_pooled` (the 95% interval excludes
 zero). The gap is mostly at sites with a short history; with 11-20 earlier
 seasons it is level with the best methods. Adding weather makes it worse, and
 its 80% intervals are too narrow. See `notebooks/03_timesfm_demo.ipynb`.
+
+`notebooks/04_model_predictions.ipynb` plots every model's saved predictions
+against the observed index, for any site.

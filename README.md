@@ -152,3 +152,56 @@ forecasting improvement. The 95% interval coverage for `kf_climate` (0.97
 pooled) is still reasonably well-calibrated, though - the model isn't
 overconfident, it's just not more *accurate* than guessing "about the same as
 last year" or "about the historical average."
+
+## Panel forecasting with TabPFN
+
+Three sites is too little data to tell forecasting methods apart, so
+`scripts/07_build_panel.py` pools every suitable site into one task:
+
+> On 1 June of year *t*, forecast `log(1 + flight-period index)` for Monarchs
+> at each site, using all earlier seasons and weather up to 31 May.
+
+- **Panel**: 2,167 site-years from 397 sites. A row needs at least 4 survey
+  dates in year *t*, at least 3 earlier such years, and a Monarch seen in one
+  of them. MASSBfly and NFJ are excluded because they are not repeated
+  transect surveys.
+- **Features**: the site's own history, all-species abundance, how last season
+  went in the state and overall, and spring temperature, precipitation and
+  drought (PDSI) for the state and for Texas, where the spring generation
+  breeds. Weather is NOAA nClimDiv, which is free and needs no key.
+- **Backtest**: `scripts/08_tabpfn_forecast.py` uses an expanding window over
+  2011-2020 (1,250 forecasts) and scores point error, quantile (pinball) loss
+  and interval coverage.
+
+```bash
+python scripts/07_build_panel.py
+
+# TabPFN-4: API only, uploads the feature table, uses credits
+export TABPFN_TOKEN=...   # platform.priorlabs.ai/account/api-keys
+uv run --no-project --python 3.12 --with tabpfn-client==0.11.6 --with scipy \
+  python scripts/08_tabpfn_forecast.py --engine client --estimate   # quote first
+uv run --no-project --python 3.12 --with tabpfn-client==0.11.6 --with scipy \
+  python scripts/08_tabpfn_forecast.py --engine client
+
+# older open weights, runs locally, uploads nothing
+python scripts/08_tabpfn_forecast.py --engine local --version v2
+```
+
+**Result with local TabPFN v2** (TabPFN-4 has not been run yet):
+
+| method | RMSE | MAE | pinball | 80% coverage |
+|---|---|---|---|---|
+| `kf_pooled` | 1.416 | 1.072 | 0.301 | 0.80 |
+| `site_mean` | 1.457 | 1.105 | | |
+| `tabpfn_climate` | 1.465 | 1.093 | 0.302 | 0.78 |
+| `tabpfn_history` | 1.497 | 1.101 | 0.315 | 0.82 |
+| `hgb` | 1.498 | 1.144 | | |
+| `naive` | 1.604 | 1.160 | | |
+
+`kf_pooled` is a local-level Kalman filter whose variances are shared across
+sites. TabPFN v2 does not beat it, and with only 10 test years none of the
+TabPFN comparisons is conclusive (every 95% interval includes zero).
+
+Notebooks: `notebooks/01_forecasting_task.ipynb` walks through the task and
+`notebooks/02_tabpfn_demo.ipynb` makes forecasts with intervals, tries spring
+weather scenarios and shows the backtest.

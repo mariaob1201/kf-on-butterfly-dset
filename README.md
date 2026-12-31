@@ -205,3 +205,28 @@ TabPFN comparisons is conclusive (every 95% interval includes zero).
 Notebooks: `notebooks/01_forecasting_task.ipynb` walks through the task and
 `notebooks/02_tabpfn_demo.ipynb` makes forecasts with intervals, tries spring
 weather scenarios and shows the backtest.
+
+## The same task with TimesFM
+
+`scripts/09_timesfm_forecast.py` runs Google's
+[TimesFM 3.0](https://github.com/google-research/timesfm) on the same 1,250
+forecasts. It is zero-shot: it continues one site's yearly series and never
+trains on the other sites. It runs locally on Apple silicon, and the weights
+are for **non-commercial use only**.
+
+```bash
+uv run --no-project --python 3.12 --with "timesfm[mlx]==3.0.2" --with pandas \
+  --with scipy --with scikit-learn python scripts/09_timesfm_forecast.py
+```
+
+| method | RMSE, all | 3-5 earlier seasons | 6-10 | 11-20 | 80% coverage |
+|---|---|---|---|---|---|
+| `kf_pooled` | 1.42 | 1.48 | 1.36 | 1.40 | 0.80 |
+| `tabpfn_climate` (v2) | 1.46 | 1.54 | 1.41 | 1.43 | 0.78 |
+| `timesfm_history` | 1.59 | 1.87 | 1.44 | 1.38 | 0.70 |
+| `timesfm_climate` | 1.73 | 2.03 | 1.52 | 1.57 | 0.59 |
+
+Overall TimesFM is clearly worse than `kf_pooled` (the 95% interval excludes
+zero). The gap is mostly at sites with a short history; with 11-20 earlier
+seasons it is level with the best methods. Adding weather makes it worse, and
+its 80% intervals are too narrow. See `notebooks/03_timesfm_demo.ipynb`.

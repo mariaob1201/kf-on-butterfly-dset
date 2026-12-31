@@ -231,3 +231,37 @@ its 80% intervals are too narrow. See `notebooks/03_timesfm_demo.ipynb`.
 
 `notebooks/04_model_predictions.ipynb` plots every model's saved predictions
 against the observed index, for any site.
+
+## Do butterflies fly earlier in warm springs?
+
+`scripts/10_phenology.py` and `scripts/11_phenology_mixed.R` ask whether flight
+timing follows spring temperature, using Ohio's near-weekly April-October
+surveys (2000-2017, 582 well-covered seasons at 106 sites). Illinois is not used
+because its surveys usually start in June.
+
+The 10 species were chosen by one rule, a single short flight season, because an
+extra-large late brood would otherwise look like a delay. Timing is the day by
+which half of a season's butterflies have flown.
+
+| Ohio | days per deg C of spring warming | days per decade |
+|---|---|---|
+| Separate slopes, averaged over species | -3.8 (-5.1 to -2.0) | +1.7 (-3.4 to 6.3) |
+| Random effects model | -4.5 (-6.4 to -2.5) | -0.4 (-2.8 to 1.9)* |
+
+\* after accounting for temperature; -1.8 (-5.8 to 2.3) without it.
+
+- **Warm springs are early, but two years carry much of the evidence.** The result
+  survives dropping any one year or species. Without both of the warmest years,
+  2010 and 2012, it is -2.7 (-6.5 to 1.1): same direction, no longer conclusive.
+  Using March-May for every species gives a smaller -2.8 (-4.1 to -1.6),
+  so the size depends on how "spring" is defined.
+- **No clear shift over the 18 years.** The interval is wide, so a real drift of
+  a few days per decade could be missed.
+- **Not an artifact of survey timing.** On simulated counts at the real survey
+  dates the method finds no shift when there is none and recovers a planted one
+  (`python scripts/10_phenology.py --check`).
+- **California** (5 sites, 4 species) also shows earlier flight in warm years, but
+  is too small to give a reliable size.
+
+This is an association for ten Ohio species, not proof of cause. See
+`notebooks/05_phenology.ipynb`.

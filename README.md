@@ -1,6 +1,4 @@
-# butterfly-kf
-
-Worked example: fitting a Kalman filter to a public butterfly monitoring dataset.
+# Butterfly Forecasting Model
 
 Data from Henry et al. 2025, *Twenty years (2000-2020) of butterfly monitoring
 data in the contiguous United States*, Scientific Data.

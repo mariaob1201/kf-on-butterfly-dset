@@ -5,6 +5,8 @@ data in the contiguous United States*, Scientific Data.
 https://www.nature.com/articles/s41597-025-05513-8
 (FigShare record: https://doi.org/10.6084/m9.figshare.27934602)
 
+**New here? Start with the story: [blog.md](blog.md).**
+
 ## What this is
 
 The dataset is ~1.2M butterfly count records from 65,000 repeated transect
@@ -265,3 +267,35 @@ which half of a season's butterflies have flown.
 
 This is an association for ten Ohio species, not proof of cause. See
 `notebooks/05_phenology.ipynb`.
+
+## Which species are winning and losing? What happened in 2013 and 2016?
+
+`scripts/12_species_trends.py` builds a yearly index for every well-recorded
+species in Ohio (74) and Illinois (54), corrected for which sites were surveyed
+and when. Species trends are pooled with a random effects model.
+
+| | average species, % per year | clearly losing | clearly winning |
+|---|---|---|---|
+| Ohio, 2000-2017 | -2.0 (-4.1 to 0.3) | 5 | 0 |
+| Illinois, 2000-2020 | -2.5 (-4.6 to -0.4) | 9 | 0 |
+
+- **Losing in both states**: European Skipper (-7.0 Ohio, -8.3 Illinois), Common
+  Wood-Nymph (-4.0, -9.5) and Cabbage White (-4.5, -5.5). Using only sites
+  surveyed for 10+ years, all hold except the Wood-Nymph in Ohio, which becomes
+  inconclusive.
+- **Monarch**: no clear trend in either state (-2.5 and -0.7, wide intervals).
+- **2013 was bad for most species**: the worst year of the period
+  in both states, after the 2012 heat and drought. Monarchs were the second worst hit of
+  the 48 species found in both states.
+- **2016 was not**: the typical species was above its trend, while Monarchs were
+  again second worst. That points away from local weather and towards the migration or
+  winter grounds, though this data cannot test it.
+- **Checks**: on simulated data with known trends the 95% intervals held the truth
+  90-99% of the time (`--check`, about 90 seconds). Species share good and bad
+  years; ignoring that made an earlier version call most stable species losers.
+- **Caution for Illinois**: vague records such as "Papilioninae sp." became more
+  common, which could exaggerate declines in swallowtails and sulphurs.
+
+See `notebooks/06_winners_and_losers.ipynb`.
+
+Figures for `blog.md` come from `scripts/13_blog_figures.py`.
